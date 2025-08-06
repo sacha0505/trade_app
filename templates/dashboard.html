@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TradePro - Simulateur de Trading</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .trading-card { backdrop-filter: blur(10px); }
+        .price-up { color: #10b981; }
+        .price-down { color: #ef4444; }
+        .animate-pulse-green { animation: pulse-green 1s infinite; }
+        .animate-pulse-red { animation: pulse-red 1s infinite; }
+        @keyframes pulse-green { 0%, 100% { background-color: rgba(16, 185, 129, 0.1); } 50% { background-color: rgba(16, 185, 129, 0.3); } }
+        @keyframes pulse-red { 0%, 100% { background-color: rgba(239, 68, 68, 0.1); } 50% { background-color: rgba(239, 68, 68, 0.3); } }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-slate-900 via-blue-900 to-slate-800 min-h-screen text-white">
+
+
+
+    <!-- Header -->
+    <header class="bg-slate-800/50 backdrop-blur-lg border-b border-slate-700">
+        <div class="container mx-auto px-6 py-4">
+            <div class="flex justify-between items-center">
+                <div class="flex items-center space-x-4">
+                    <h1 class="text-2xl font-bold bg-gradient-to-r from-blue-400 to-purple-400 bg-clip-text text-transparent">TradePro</h1>
+                    <span class="text-sm text-slate-400">Simulateur de Trading</span>
+                </div>
+                <div class="flex items-center space-x-6">
+                    <div class="text-right">
+                        <div class="text-sm text-slate-400">Solde</div>
+                        <div class="text-xl font-bold text-green-400" id="balance">€10,000.00</div>
+                    </div>
+                    <div class="text-right">
+                        <div class="text-sm text-slate-400">P&L Total</div>
+                        <div class="text-xl font-bold" id="totalPnL">€0.00</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <div class="container mx-auto px-6 py-6">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- Watchlist -->
+            <div class="lg:col-span-1">
+                <div class="bg-slate-800/50 backdrop-blur-lg rounded-xl border border-slate-700 p-6">
+                    <h2 class="text-xl font-semibold mb-4">Watchlist</h2>
+                    <div class="space-y-3" id="watchlist">
+                        <!-- Les actifs seront ajoutés ici par JavaScript -->
+                    </div>
+                </div>
+
+                <!-- Positions Ouvertes -->
+                <div class="bg-slate-800/50 backdrop-blur-lg rounded-xl border border-slate-700 p-6 mt-6">
+                    <h2 class="text-xl font-semibold mb-4">Positions Ouvertes</h2>
+                    <div id="openPositions" class="space-y-3">
+                        <div class="text-slate-400 text-center py-4">Aucune position ouverte</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Trading Interface -->
+            <div class="lg:col-span-2">
+                <!-- Chart -->
+                <div class="bg-slate-800/50 backdrop-blur-lg rounded-xl border border-slate-700 p-6 mb-6">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="text-xl font-semibold" id="chartTitle">AAPL</h2>
+                        <div class="flex space-x-2">
+                            <button class="px-3 py-1 bg-slate-600 rounded text-sm" onclick="changeTimeframe('1m')">1m</button>
+                            <button class="px-3 py-1 bg-slate-600 rounded text-sm" onclick="changeTimeframe('5m')">5m</button>
+                            <button class="px-3 py-1 bg-slate-600 rounded text-sm" onclick="changeTimeframe('1h')">1h</button>
+                            <button class="px-3 py-1 bg-blue-600 rounded text-sm" onclick="changeTimeframe('1d')">1d</button>
+                        </div>
+                    </div>
+                    <div style="height: 400px; position: relative;">
+                        <canvas id="priceChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Trading Panel -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <!-- Buy Panel -->
+                    <div class="bg-slate-800/50 backdrop-blur-lg rounded-xl border border-slate-700 p-6">
+                        <h3 class="text-lg font-semibold text-green-400 mb-4">Acheter</h3>
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-sm text-slate-400 mb-2">Actif</label>
+                                <select id="buyAsset" class="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2">
+                                    <option value="AAPL">AAPL</option>
+                                    <option value="GOOGL">GOOGL</option>
+                                    <option value="TSLA">TSLA</option>
+                                    <option value="MSFT">MSFT</option>
+                                    <option value="AMZN">AMZN</option>
+                                    <option value="META">META</option>
+                                    <option value="NFLX">NFLX</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-sm text-slate-400 mb-2">Montant (€)</label>
+                                <input type="number" id="buyAmount" class="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2" value="100" min="1">
+                            </div>
+                            <div>
+                                <label class="block text-sm text-slate-400 mb-2">Multiplicateur</label>
+                                <select id="buyLeverage" class="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2">
+                                    <option value="1">1x</option>
+                                    <option value="2">2x</option>
+                                    <option value="5">5x</option>
+                                    <option value="10">10x</option>
+                                    <option value="20">20x</option>
+                                </select>
+                            </div>
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-sm text-slate-400 mb-2">Stop Loss</label>
+                                    <input type="number" id="buyStopLoss" class="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2" placeholder="Prix" step="0.01">
+                                </div>
+                                <div>
+                                    <label class="block text-sm text-slate-400 mb-2">Take Profit</label>
+                                    <input type="number" id="buyTakeProfit" class="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2" placeholder="Prix" step="0.01">
+                                </div>
+                            </div>
+                            <button onclick="executeTrade('buy')" class="w-full bg-green-600 hover:bg-green-700 rounded-lg py-3 font-semibold transition-colors">
+                                Acheter
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Sell Panel -->
+                    <div class="bg-slate-800/50 backdrop-blur-lg rounded-xl border border-slate-700 p-6">
+                        <h3 class="text-lg font-semibold text-red-400 mb-4">Vendre</h3>
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-sm text-slate-400 mb-2">Actif</label>
+                                <select id="sellAsset" class="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2">
+                                    <option value="AAPL">AAPL</option>
+                                    <option value="GOOGL">GOOGL</option>
+                                    <option value="TSLA">TSLA</option>
+                                    <option value="MSFT">MSFT</option>
+                                    <option value="AMZN">AMZN</option>
+                                    <option value="META">META</option>
+                                    <option value="NFLX">NFLX</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-sm text-slate-400 mb-2">Montant (€)</label>
+                                <input type="number" id="sellAmount" class="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2" value="100" min="1">
+                            </div>
+                            <div>
+                                <label class="block text-sm text-slate-400 mb-2">Multiplicateur</label>
+                                <select id="sellLeverage" class="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2">
+                                    <option value="1">1x</option>
+                                    <option value="2">2x</option>
+                                    <option value="5">5x</option>
+                                    <option value="10">10x</option>
+                                    <option value="20">20x</option>
+                                </select>
+                            </div>
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-sm text-slate-400 mb-2">Stop Loss</label>
+                                    <input type="number" id="sellStopLoss" class="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2" placeholder="Prix" step="0.01">
+                                </div>
+                                <div>
+                                    <label class="block text-sm text-slate-400 mb-2">Take Profit</label>
+                                    <input type="number" id="sellTakeProfit" class="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2" placeholder="Prix" step="0.01">
+                                </div>
+                            </div>
+                            <button onclick="executeTrade('sell')" class="w-full bg-red-600 hover:bg-red-700 rounded-lg py-3 font-semibold transition-colors">
+                                Vendre
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const YAHOO_API_KEY = '8a9515a7demshd4FF7c115d015e2p1f0f7ajsn86552e515a2e';
+        const YAHOO_HOST = 'apidojo-yahoo-finance-v1.p.rapidapi.com';
+
+        let token = localStorage.getItem("token");
+        let currentUser = null;
+        let balance = 10000;
+        let totalPnL = 0;
+        let currentAsset = 'BTCUSD';
+        let chart;
+        let positions = [];
+        let updateInterval;
+        let currentTimeframe = '1d'; // Timeframe par défaut
+
+
+        const TRADING_FEE = 0.001;
+
+        const assets = {
+            'AAPL': { name: 'Apple Inc.', price: 150 },
+            'GOOGL': { name: 'Alphabet Inc.', price: 2800 },
+            'TSLA': { name: 'Tesla Inc.', price: 700 },
+            'MSFT': { name: 'Microsoft Corp.', price: 400 },
+            'AMZN': { name: 'Amazon.com Inc.', price: 3500 },
+            'META': { name: 'Meta Platforms Inc.', price: 300 },
+            'NFLX': { name: 'Netflix Inc.', price: 500 }
+        };
+
+        // Liste des actions disponibles pour la watchlist
+        const watchlistAssets = ['AAPL', 'GOOGL', 'TSLA', 'MSFT', 'AMZN', 'META', 'NFLX'];
+
+        async function loadUserPositions() {
+            try {
+                const res = await fetch("/api/positions");
+
+                if (!res.ok) {
+                    console.error("Erreur lors du chargement des positions");
+                    return;
+                }
+
+                const data = await res.json();
+                positions = data.positions.map(p => ({
+                    ...p,
+                    pnl: 0,
+                    fee: p.amount * TRADING_FEE
+                }));
+
+                // Initialiser le prix de chaque actif utilisé dans les positions s'il n'existe pas encore
+                positions.forEach(p => {
+                    if (!assets[p.asset]) {
+                        assets[p.asset] = { name: p.asset, price: p.entryPrice };
+                    }
+                });
+
+
+                updatePositionsDisplay();
+            } catch (e) {
+                console.error("Erreur réseau:", e);
+            }
+        }
+
+
+        /** ------------------- Initialisation ------------------- **/
+        document.addEventListener('DOMContentLoaded', () => {
+            console.log('Initialisation...');
+            currentAsset = 'AAPL'; // Actif par défaut
+            initializeWatchlist();
+            initializeChart();
+            startRealTimeUpdates();
+            refreshMarketData();
+            setInterval(refreshMarketData, 30000); // Mise à jour toutes les 30 secondes
+            loadUserData();
+        });
+
+        async function loadUserData() {
+            try {
+                const res = await fetch("/api/user", {
+                    credentials: 'include'  // on utilise bien la session Flask
+                });
+
+                if (!res.ok) {
+                    alert("Erreur de chargement de l'utilisateur");
+                    return;
+                }
+
+                const data = await res.json();
+                currentUser = data.username;
+                balance = data.balance;
+                updateBalance();
+                loadUserPositions();
+            } catch (error) {
+                console.error("Erreur de chargement user:", error);
+            }
+        }
+
+
+        /** ------------------- Données Marché ------------------- **/
+        async function fetchYahooQuote(symbol) {
+            // N'utiliser que les actions
+            const validStocks = ['AAPL', 'GOOGL', 'TSLA', 'MSFT', 'AMZN', 'META', 'NFLX'];
+
+            if (!validStocks.includes(symbol)) {
+                return {
+                    price: assets[symbol]?.price || 100,
+                    changePercent: null
+                };
+            }
+
+            try {
+                const url = `https://${YAHOO_HOST}/market/v2/get-quotes?region=US&symbols=${symbol}`;
+                const res = await fetch(url, {
+                    method: 'GET',
+                    headers: {
+                        'X-RapidAPI-Key': YAHOO_API_KEY,
+                        'X-RapidAPI-Host': YAHOO_HOST
+                    }
+                });
+
+                const data = await res.json();
+                const quote = data.quoteResponse.result[0];
+
+                return {
+                    price: quote.regularMarketPrice,
+                    changePercent: quote.regularMarketChangePercent
+                };
+            } catch (error) {
+                console.error(`Erreur pour ${symbol}:`, error);
+                return {
+                    price: assets[symbol]?.price || 100,
+                    changePercent: null
+                };
+            }
+        }
+
+
+        async function fetchYahooQuotes(symbols) {
+            // Filtrer pour ne garder que les actions
+            const validStocks = ['AAPL', 'GOOGL', 'TSLA', 'MSFT', 'AMZN', 'META', 'NFLX'];
+            const filteredSymbols = symbols.filter(s => validStocks.includes(s));
+
+            if (filteredSymbols.length === 0) return [];
+
+            try {
+                const url = `https://${YAHOO_HOST}/market/v2/get-quotes?region=US&symbols=${filteredSymbols.join(',')}`;
+                const response = await fetch(url, {
+                    method: 'GET',
+                    headers: {
+                        'X-RapidAPI-Key': YAHOO_API_KEY,
+                        'X-RapidAPI-Host': YAHOO_HOST
+                    }
+                });
+
+                const data = await response.json();
+                return data.quoteResponse.result;
+            } catch (error) {
+                console.error("Erreur lors de la récupération des quotes :", error);
+                return [];
+            }
+        }
+
+
+        async function refreshMarketData() {
+            try {
+                const quotes = await fetchYahooQuotes(watchlistAssets);
+                updateWatchlistDisplay(quotes);
+            } catch (e) {
+                console.error('Erreur récupération données:', e);
+            }
+        }
+
+        function updateWatchlistDisplay(quotes) {
+            const container = document.getElementById('watchlist');
+            container.innerHTML = '';
+            
+            if (quotes.length === 0) {
+                container.innerHTML = '<div class="text-slate-400 text-center py-4">Chargement des données...</div>';
+                return;
+            }
+            
+            quotes.forEach(q => {
+                const row = document.createElement('div');
+                row.className = 'flex justify-between items-center p-3 bg-slate-700/50 rounded-lg mb-2 cursor-pointer hover:bg-slate-700 transition-colors';
+                row.onclick = () => selectAsset(q.symbol);
+                row.innerHTML = `
+                    <div>
+                        <div class="font-semibold">${q.symbol}</div>
+                        <div class="text-sm text-slate-400">${q.shortName || q.longName || ''}</div>
+                    </div>
+                    <div class="text-right">
+                        <div class="font-semibold">$${q.regularMarketPrice?.toFixed(2) ?? '-'}</div>
+                        <div class="text-sm ${q.regularMarketChangePercent >= 0 ? 'text-green-400' : 'text-red-400'}">
+                            ${(q.regularMarketChangePercent >= 0 ? '↗' : '↘')} ${q.regularMarketChangePercent?.toFixed(2) ?? '-'}%
+                        </div>
+                    </div>`;
+                container.appendChild(row);
+            });
+        }
+
+        /** ------------------- Watchlist et UI ------------------- **/
+        function initializeWatchlist() {
+            const container = document.getElementById('watchlist');
+            container.innerHTML = '<div class="text-slate-400 text-center py-4">Chargement de la watchlist...</div>';
+        }
+
+        function selectAsset(symbol) {
+            currentAsset = symbol;
+            document.getElementById('chartTitle').textContent = symbol;
+            document.getElementById('buyAsset').value = symbol;
+            document.getElementById('sellAsset').value = symbol;
+            
+            // Mettre à jour le graphique avec les vraies données
+            updateChartWithRealData();
+        }
+
+        /** ------------------- Trading ------------------- **/
+        function updateBalance() {
+            document.getElementById('balance').textContent = `€${balance.toFixed(2)}`;
+            const pnl = document.getElementById('totalPnL');
+            pnl.textContent = `€${totalPnL.toFixed(2)}`;
+            pnl.className = `text-xl font-bold ${totalPnL >= 0 ? 'text-green-400' : 'text-red-400'}`;
+        }
+
+        function updatePositionsDisplay() {
+            const container = document.getElementById('openPositions');
+            if (positions.length === 0) {
+                container.innerHTML = '<div class="text-slate-400 text-center py-4">Aucune position ouverte</div>';
+                return;
+            }
+        
+            container.innerHTML = positions.map(p => {
+                const pnlClass = p.pnl >= 0 ? 'text-green-400' : 'text-red-400';
+                const typeText = p.type === 'buy' ? 'ACHAT' : 'VENTE';
+                const typeClass = p.type === 'buy' ? 'text-green-400' : 'text-red-400';
+                return `
+                    <div class="bg-slate-700/50 rounded-lg p-4">
+                        <div class="flex justify-between items-start mb-2">
+                            <div>
+                                <div class="font-semibold">${p.asset}</div>
+                                <div class="text-sm ${typeClass}">${typeText} ${p.leverage}x</div>
+                            </div>
+                            <button onclick="closePosition(${p.id})" class="text-red-400 hover:text-red-300 text-sm">Fermer</button>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2 text-sm">
+                            <div><span class="text-slate-400">Montant:</span> €${p.amount.toFixed(2)}</div>
+                            <div><span class="text-slate-400">Entrée:</span> $${p.entryPrice.toFixed(2)}</div>
+                            <div><span class="text-slate-400">Actuel:</span> $${assets[p.asset].price.toFixed(2)}</div>
+                            <div class="${pnlClass}"><span class="text-slate-400">P&L:</span> €${p.pnl.toFixed(2)}</div>
+                        </div>
+                        ${(p.stopLoss || p.takeProfit) ? `
+                            <div class="mt-2 text-xs text-slate-400">
+                                ${p.stopLoss ? `SL: $${p.stopLoss.toFixed(2)}` : ''}
+                                ${p.stopLoss && p.takeProfit ? ' | ' : ''}
+                                ${p.takeProfit ? `TP: $${p.takeProfit.toFixed(2)}` : ''}
+                            </div>` : ''}
+                    </div>`;
+            }).join('');
+        }
+
+        async function executeTrade(type) {
+            const asset = document.getElementById(`${type}Asset`).value;
+            const amount = parseFloat(document.getElementById(`${type}Amount`).value);
+            const leverage = parseFloat(document.getElementById(`${type}Leverage`).value);
+            const stopLoss = parseFloat(document.getElementById(`${type}StopLoss`).value) || null;
+            const takeProfit = parseFloat(document.getElementById(`${type}TakeProfit`).value) || null;
+            const entryPrice = assets[asset].price;
+
+            try {
+                const response = await fetch('/api/trade', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    credentials: 'include',  // 🔥 Nécessaire pour envoyer le cookie de session
+                    body: JSON.stringify({
+                        asset,
+                        type,
+                        amount,
+                        leverage,
+                        entry_price: entryPrice,
+                        stop_loss: stopLoss,
+                        take_profit: takeProfit
+                    })
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    alert(`Erreur : ${data.error || 'Échec du trade'}`);
+                    return;
+                }
+
+                alert(data.message || 'Trade effectué avec succès');
+
+                // Rafraîchir les données utilisateur
+                await loadUserData();
+
+            } catch (error) {
+                console.error('Erreur réseau ou serveur :', error);
+                alert('Erreur réseau ou serveur');
+            }
+        }
+
+
+        function updatePositions() {
+            positions.forEach(position => {
+                const currentPrice = assets[position.asset].price;
+                const priceChange = currentPrice - position.entryPrice;
+
+                position.pnl = (priceChange / position.entryPrice) * position.amount * position.leverage;
+                if (position.type === 'sell') position.pnl *= -1;
+
+                if (position.stopLoss && (
+                    (position.type === 'buy' && currentPrice <= position.stopLoss) ||
+                    (position.type === 'sell' && currentPrice >= position.stopLoss)
+                )) {
+                    closePosition(position.id, 'Stop Loss déclenché');
+                }
+
+                if (position.takeProfit && (
+                    (position.type === 'buy' && currentPrice >= position.takeProfit) ||
+                    (position.type === 'sell' && currentPrice <= position.takeProfit)
+                )) {
+                    closePosition(position.id, 'Take Profit déclenché');
+                }
+            });
+
+            updatePositionsDisplay();
+        }
+
+        async function closePosition(id, reason = '') {
+            const index = positions.findIndex(p => p.id === id);
+            if (index === -1) return;
+
+            const pos = positions[index];
+            const fee = pos.amount * pos.leverage * TRADING_FEE;
+            const netPnL = pos.pnl - fee;
+
+            try {
+                const response = await fetch('/api/close_position', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'include',
+                    body: JSON.stringify({ position_id: id, pnl: netPnL })
+                });
+                const data = await response.json();
+                if (!response.ok) {
+                    alert(`Erreur : ${data.error || 'Échec de la clôture'}`);
+                    return;
+                }
+                if (reason) alert(`${reason} (P&L: €${netPnL.toFixed(2)})`);
+                else alert(data.message || 'Position clôturée');
+                await loadUserData();
+            } catch (e) {
+                alert('Erreur réseau ou serveur');
+            }
+        }
+
+        /** ------------------- Graphique ------------------- **/
+        function initializeChart() {
+            const ctx = document.getElementById('priceChart').getContext('2d');
+            const data = generatePriceData(currentAsset);
+            chart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: data.labels,
+                    datasets: [{
+                        label: 'Prix',
+                        data: data.prices,
+                        borderColor: '#3b82f6',
+                        backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                        borderWidth: 2,
+                        fill: true,
+                        tension: 0.4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148, 163, 184, 0.1)' } },
+                        y: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148, 163, 184, 0.1)' } }
+                    },
+                    animation: { duration: 0 }
+                }
+            });
+        }
+
+        function generatePriceData(symbol, timeframe = '1d') {
+            const base = assets[symbol]?.price || 100;
+            const labels = [], prices = [];
+            
+            let dataPoints, timeStep;
+            switch(timeframe) {
+                case '1m':
+                    dataPoints = 60;
+                    timeStep = 1; // 1 minute
+                    break;
+                case '5m':
+                    dataPoints = 60;
+                    timeStep = 5; // 5 minutes
+                    break;
+                case '1h':
+                    dataPoints = 24;
+                    timeStep = 60; // 1 heure
+                    break;
+                case '1d':
+                default:
+                    dataPoints = 30;
+                    timeStep = 1440; // 1 jour
+                    break;
+            }
+
+            for (let i = dataPoints; i >= 0; i--) {
+                const date = new Date();
+                date.setMinutes(date.getMinutes() - (i * timeStep));
+                
+                let timeLabel;
+                if (timeframe === '1d') {
+                    timeLabel = date.toLocaleDateString();
+                } else {
+                    timeLabel = date.toLocaleTimeString();
+                }
+                labels.push(timeLabel);
+
+                // Générer des données plus réalistes avec tendance
+                const trend = (Math.random() - 0.5) * 0.1;
+                const volatility = 0.02;
+                const change = trend + (Math.random() - 0.5) * volatility;
+                const newPrice = base * (1 + change * (i / dataPoints));
+                prices.push(Math.max(newPrice, base * 0.5)); // Éviter les prix négatifs
+            }
+
+            return { labels, prices };
+        }
+
+        function updateChartWithRealData() {
+            if (!chart) return;
+            
+            const data = generatePriceData(currentAsset, currentTimeframe);
+            chart.data.labels = data.labels;
+            chart.data.datasets[0].data = data.prices;
+            chart.data.datasets[0].label = `${currentAsset} (${currentTimeframe})`;
+            chart.update();
+        }
+
+        function updateChart() {
+            updateChartWithRealData();
+        }
+
+        function changeTimeframe(timeframe) {
+            currentTimeframe = timeframe;
+            
+            // Mettre à jour les boutons
+            document.querySelectorAll('button[onclick^="changeTimeframe"]').forEach(btn => {
+                btn.className = 'px-3 py-1 bg-slate-600 rounded text-sm';
+            });
+            event.target.className = 'px-3 py-1 bg-blue-600 rounded text-sm';
+
+            // Mettre à jour le graphique
+            updateChartWithRealData();
+        }
+
+        /** ------------------- Temps Réel ------------------- **/
+        async function updatePrices() {
+            for (const symbol of watchlistAssets) {
+                try {
+                    const data = await fetchYahooQuote(symbol);
+                    const old = assets[symbol]?.price;
+                    if (!assets[symbol]) {
+                        assets[symbol] = { name: symbol, price: data.price };
+                    } else {
+                        assets[symbol].price = data.price;
+                    }
+                    assets[symbol].change = data.changePercent;
+
+                    // Mettre à jour l'affichage si c'est l'actif sélectionné
+                    if (symbol === currentAsset) {
+                        updateChartWithRealData();
+                    }
+                } catch (err) {
+                    console.error(`Erreur mise à jour prix ${symbol}:`, err);
+                }
+            }
+
+            updatePositions();
+        }
+
+        function startRealTimeUpdates() {
+            updatePrices();
+            updateInterval = setInterval(updatePrices, 1000);
+        }
+    </script>
+</body>
+</html>
